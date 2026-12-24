@@ -59,42 +59,50 @@ Source: `captures/20261221-212156-wireA.jsonl`
 
 ### Button codes
 
-Names and codes are from the tablet's diagnostic menu, read by the user. "On green" means the code has also been
-seen in a UART recording. The controller reports buttons whether or not an activity is in progress.
+Codes are decimal integers, sent in bytes 11-12 with the low byte first. Names and codes are from the tablet's
+diagnostic menu. The controller reports buttons whether or not an activity is in progress. The matrix bytes
+for Speed 6-12 and Incline -6, -4, -2, 15, 25, 30, 35 and 40 are inferred, not recorded: the speed and incline
+buttons use the same twelve patterns in the same order, which fits all nine that were recorded.
 
-| Code | Button | On green | Matrix bytes 7-10 |
-|---|---|---|---|
-| 1 | Stop | yes | `ff 9f ff ff` |
-| 2 | Start | yes | `ff ff 5f ff` |
-| 3 | Speed + | yes | `ff af ff ff` |
-| 4 | Speed - | yes | `ff 6f ff ff` |
-| 5 | Incline + | yes | `ff ff 9f ff` |
-| 6 | Incline - | yes | `ff ff 6f ff` |
-| 50 | Fan Up | yes | `fc ff ff ff` |
-| 51 | Fan Down | yes | `fa ff ff ff` |
-| 100 | Back | yes | `ff eb ff ff` |
-| 101 | Menu | yes | `ff ff db ff` |
-| 102 | Home | yes | `ff ff eb ff` |
-| 200 | Volume Up | yes | `ff ff 3f ff` |
-| 201 | Volume Down | yes | `ff 5f ff ff` |
-| 1000 | Speed 1 | yes | `ff bd ff ff` |
-| 1001 | Speed 2 | yes | `ff dd ff ff` |
-| 1002 | Speed 3 | yes | `ff ed ff ff` |
-| 1003 | Speed 4 | yes | `ff f5 ff ff` |
-| 1004 | Speed 5 | yes | `ff f9 ff ff` |
-| 1005-1011 | Speed 6, 7, 8, 9, 10, 11, 12 | not yet | |
-| 1224 | Incline -6 | not yet | |
-| 1226 | Incline -4 | not yet | |
-| 1228 | Incline -2 | not yet | |
-| 1230 | Incline 0 | yes | `ff ff f5 ff` |
-| 1235 | Incline 5 | yes | `ff ff f9 ff` |
-| 1240 | Incline 10 | yes | `ff ff 7e ff` |
-| 1245 | Incline 15 | not yet | |
-| 1250 | Incline 20 | yes | `ff ff de ff` |
-| 1255 | Incline 25 | not yet | |
-| 1260 | Incline 30 | not yet | |
-| 1265 | Incline 35 | not yet | |
-| 1270 | Incline 40 | not yet | |
+| Code | Button | Matrix bytes 7-10 |
+|---|---|---|
+| 1 | Stop | `ff 9f ff ff` |
+| 2 | Start | `ff ff 5f ff` |
+| 3 | Speed + | `ff af ff ff` |
+| 4 | Speed - | `ff 6f ff ff` |
+| 5 | Incline + | `ff ff 9f ff` |
+| 6 | Incline - | `ff ff 6f ff` |
+| 50 | Fan Up | `fc ff ff ff` |
+| 51 | Fan Down | `fa ff ff ff` |
+| 100 | Back | `ff eb ff ff` |
+| 101 | Menu | `ff ff db ff` |
+| 102 | Home | `ff ff eb ff` |
+| 200 | Volume Up | `ff ff 3f ff` |
+| 201 | Volume Down | `ff 5f ff ff` |
+| 1000 | Speed 1 | `ff bd ff ff` |
+| 1001 | Speed 2 | `ff dd ff ff` |
+| 1002 | Speed 3 | `ff ed ff ff` |
+| 1003 | Speed 4 | `ff f5 ff ff` |
+| 1004 | Speed 5 | `ff f9 ff ff` |
+| 1005 | Speed 6 | `ff 7e ff ff` |
+| 1006 | Speed 7 | `ff be ff ff` |
+| 1007 | Speed 8 | `ff de ff ff` |
+| 1008 | Speed 9 | `ff ee ff ff` |
+| 1009 | Speed 10 | `ff f6 ff ff` |
+| 1010 | Speed 11 | `ff fa ff ff` |
+| 1011 | Speed 12 | `ff fc ff ff` |
+| 1224 | Incline -6 | `ff ff bd ff` |
+| 1226 | Incline -4 | `ff ff dd ff` |
+| 1228 | Incline -2 | `ff ff ed ff` |
+| 1230 | Incline 0 | `ff ff f5 ff` |
+| 1235 | Incline 5 | `ff ff f9 ff` |
+| 1240 | Incline 10 | `ff ff 7e ff` |
+| 1245 | Incline 15 | `ff ff be ff` |
+| 1250 | Incline 20 | `ff ff de ff` |
+| 1255 | Incline 25 | `ff ff ee ff` |
+| 1260 | Incline 30 | `ff ff f6 ff` |
+| 1265 | Incline 35 | `ff ff fa ff` |
+| 1270 | Incline 40 | `ff ff fc ff` |
 
 Speed buttons are 999 + mph; incline buttons are 1230 + percent. The matrix bytes can change one frame (0.1 s)
 before the code does.
@@ -172,7 +180,6 @@ on white and none on green. A later 5-minute recording, including 37 seconds at 
 - Why Start (code 2) is missing from two older recordings, `20261222-103022-start-button` and
   `20261221-213141-green`, although the belt was started in both. It came through normally in
   `20261223-195927-buttons3`. A nonzero speed is all the controller needs to start.
-- Whether the codes marked "not yet" arrive on green like the others.
 - What the remaining unknown bytes do, including anything sent at power-up.
 - Whether the controller ignores frames with a bad checksum.
 - 0.1 mph speed steps (expected to be +1 in byte 2), and values near the limits.
