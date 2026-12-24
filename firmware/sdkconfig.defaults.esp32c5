@@ -1,0 +1,2 @@
+# The C5 has only two full UARTs and the treadmill needs both, so logs go to the native USB port.
+CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y

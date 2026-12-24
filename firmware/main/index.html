@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Treadmill</title>
+<style>
+:root{color-scheme:light dark;
+  --bg:#eef1f6;--card:#fff;--text:#131a26;--dim:#5a6577;--line:#dbe1ea;--key:#f3f5f9;
+  --blue:#2563eb;--teal:#0f766e;--red:#d32029;
+  --blue-t:#1d4ed8;--teal-t:#0f766e;
+  --ok:#15803d;--warn:#b45309;--stop:#d32029;--accent:#2563eb;
+  --shadow:0 1px 2px #0f1b3314,0 6px 20px #0f1b330f}
+@media(prefers-color-scheme:dark){:root{
+  --bg:#0d1118;--card:#171d28;--text:#eef2f8;--dim:#9aa7ba;--line:#2a3343;--key:#202837;
+  --blue-t:#7fb0ff;--teal-t:#4fd1c0;
+  --ok:#4ade80;--warn:#fbbf24;--stop:#ff7b7b;--accent:#7fb0ff;--shadow:none}}
+*{box-sizing:border-box}
+body{font:16px/1.45 system-ui,sans-serif;background:var(--bg);color:var(--text);max-width:44rem;margin:0 auto;
+  padding:1.1rem .9rem 2rem;-webkit-tap-highlight-color:transparent}
+h1{font-size:1.5rem;letter-spacing:-.02em;margin:0 .2rem .8rem}
+h2{font-size:1rem;margin:0 0 .75rem}
+p{margin:.75rem 0 0}
+p:empty{display:none}
+.card{background:var(--card);border:1px solid var(--line);border-radius:1rem;box-shadow:var(--shadow);padding:1rem;margin:0 0 .8rem}
+
+#banner{display:grid;grid-template-columns:auto 1fr;column-gap:.7rem;align-items:center;
+  background:color-mix(in srgb,var(--c,var(--dim)) 11%,var(--card));border-color:color-mix(in srgb,var(--c,var(--dim)) 40%,var(--card))}
+#banner::before{content:"";width:.7rem;height:.7rem;border-radius:50%;background:var(--c,var(--dim))}
+#detail{grid-column:2;color:var(--dim)}
+#detail:empty{display:none}
+
+.big{display:grid;grid-template-columns:1fr 1fr;gap:.8rem;margin:0 0 .8rem}
+.big .card{margin:0;color:var(--dim);font-size:.95rem}
+.big b{display:block;color:var(--text);font-size:2rem;line-height:1.15;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.big .main b{font-size:3.6rem;line-height:1.05}
+.big #speed{color:var(--blue-t)}
+.big #incline{color:var(--teal-t)}
+
+input,button{font:inherit;border-radius:.7rem;border:1px solid var(--line);padding:.65rem .9rem}
+input{width:100%;background:var(--key);color:inherit}
+button{background:var(--blue);border-color:transparent;color:#fff;font-weight:600;cursor:pointer;margin:.9rem .4rem 0 0;
+  touch-action:manipulation;transition:background-color .12s,transform .08s,filter .12s}
+button:active:not(:disabled){transform:scale(.96)}
+@media(hover:hover){button:hover:not(:disabled){filter:brightness(1.1)}}
+button.plain{background:var(--key);border-color:var(--line);color:inherit}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+
+.wide{display:block;width:100%;padding:1.05rem;font-size:1.2rem;margin:0}
+#who{padding:.8rem}
+#who h2{text-align:center;margin:0 0 .6rem}
+.switch{position:relative;display:grid;grid-template-columns:1fr 1fr;background:var(--key);border:1px solid var(--line);border-radius:999px;padding:.3rem}
+.switch::before{content:"";position:absolute;top:.3rem;bottom:.3rem;left:.3rem;width:calc(50% - .3rem);border-radius:999px;
+  background:#2563eb;transition:transform .25s,background .25s}
+.switch.tablet::before{transform:translateX(100%);background:#15803d}
+.switch.unknown::before{display:none}
+.switch button{position:relative;margin:0;padding:.75rem .4rem;background:none;border-color:transparent;border-radius:999px;color:var(--dim);font-size:1.25rem;line-height:1.25}
+.switch button[aria-checked=true]{color:#fff;opacity:1}
+.switch small{display:block;font-size:.82rem;font-weight:400;color:inherit}
+#handback{text-align:center;margin-top:.6rem}
+#stopbar{position:sticky;top:0;z-index:2;background:var(--bg);padding:.5rem 0;margin:-.5rem 0 .3rem}
+#stop{background:var(--red);font-size:1.35rem}
+
+[data-kind=speed]{--k:var(--blue)}
+[data-kind=incline]{--k:var(--teal)}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:.5rem}
+@media(min-width:34rem){.grid{grid-template-columns:repeat(6,1fr)}}
+.grid button{margin:0;padding:.85rem 0;font-size:1.2rem;font-variant-numeric:tabular-nums;background:var(--key);color:inherit;border-color:var(--line)}
+.grid button[aria-pressed=true]{background:var(--k);border-color:var(--k);color:#fff}
+.step{display:grid;grid-template-columns:repeat(2,1fr) 1.3fr repeat(2,1fr);gap:.5rem;align-items:center;margin:.8rem 0 0}
+.step button{margin:0;padding:.8rem 0;background:var(--k)}
+.step output{text-align:center;font-size:1.7rem;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+#message{color:var(--stop);font-weight:600;margin:0 .2rem .8rem}
+
+label{display:block;margin:.75rem 0 .3rem;color:var(--dim)}
+label.check{display:flex;gap:.7rem;align-items:flex-start;color:inherit;margin:0}
+label.check input{width:1.2rem;height:1.2rem;flex:none;margin:.15rem 0 0;accent-color:var(--blue)}
+summary{cursor:pointer;font-weight:600;padding:.6rem .2rem 1rem}
+textarea{display:block;width:100%;height:20rem;resize:vertical;padding:.7rem;border:1px solid var(--line);border-radius:.7rem;
+  background:var(--key);color:inherit;font:.78rem/1.5 ui-monospace,Consolas,monospace}
+progress{width:100%;margin-top:.9rem;accent-color:var(--blue)}
+.note,small{color:var(--dim);font-size:.92rem}
+.note{margin:0}
+form+.note,button+.note{margin-top:.75rem}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<h1>Treadmill</h1>
+<div id="banner" class="card" role="status"><b id="title">Connecting…</b><span id="detail"></span></div>
+
+<section id="who" class="card" hidden>
+  <h2 id="wholabel">Who is in control?</h2>
+  <div id="switch" class="switch unknown" role="radiogroup" aria-labelledby="wholabel">
+    <button id="toPage" role="radio" aria-checked="false">Webpage<small id="pagesub">this page</small></button>
+    <button id="toTablet" role="radio" aria-checked="false">Treadmill<small>its own tablet</small></button>
+  </div>
+  <p id="handback" class="note"></p>
+</section>
+
+<section class="big">
+  <div class="card main"><b id="speed">–</b>mph (set speed)</div>
+  <div class="card main"><b id="incline">–</b>% incline <span id="moving" hidden>(moving)</span></div>
+  <div class="card"><b id="distance">–</b>miles</div>
+  <div class="card"><b id="time">–</b>moving time</div>
+</section>
+
+<div id="controls" hidden>
+<div id="stopbar"><button id="stop" class="wide">Stop belt</button></div>
+<p id="message" role="alert"></p>
+
+<section class="card">
+  <h2>Speed, mph</h2>
+  <div class="grid" data-kind="speed" data-values="1 2 3 4 5 6 7 8 9 10 11 12"></div>
+  <div class="step" data-kind="speed" role="group" aria-label="Adjust speed">
+    <button data-d="-0.5">−0.5</button><button data-d="-0.1">−0.1</button><output>–</output>
+    <button data-d="0.1">+0.1</button><button data-d="0.5">+0.5</button>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Incline, %</h2>
+  <div class="grid" data-kind="incline" data-values="-6 -4 -2 0 5 10 15 20 25 30 35 40"></div>
+  <div class="step" data-kind="incline" role="group" aria-label="Adjust incline">
+    <button data-d="-5">−5</button><button data-d="-0.5">−0.5</button><output>–</output>
+    <button data-d="0.5">+0.5</button><button data-d="5">+5</button>
+  </div>
+</section>
+
+</div>
+
+<details id="debug">
+<summary>Debug</summary>
+<section class="card">
+  <textarea id="log" readonly spellcheck="false" aria-label="Debug output"></textarea>
+  <button id="restart" class="plain">Restart device</button>
+  <p id="restartnote" class="note"></p>
+</section>
+</details>
+
+<details id="settings">
+<summary>Settings</summary>
+<section class="card">
+  <label class="check"><input id="ble" type="checkbox">
+    <span>Keep control while a Bluetooth app is connected, even if this page closes <small id="blestate"></small></span></label>
+</section>
+
+<section class="card">
+  <h2>Signals</h2>
+  <p id="links" class="note"></p>
+  <button id="reset" class="plain">Reset distance and time</button>
+</section>
+
+<section class="card">
+  <h2>Wi-Fi</h2>
+  <p id="net" class="note"></p>
+  <form id="wifi">
+    <label for="ssid">Network</label>
+    <input id="ssid" list="nets" maxlength="32" required autocomplete="off">
+    <datalist id="nets"></datalist>
+    <label for="pw">Wi-Fi password</label>
+    <input id="pw" type="password" maxlength="63" autocomplete="off">
+    <button>Save and connect</button>
+    <button type="button" id="scan" class="plain">Find networks</button>
+  </form>
+  <p id="wifimsg" class="note" role="status"></p>
+</section>
+
+<section class="card">
+  <h2>Firmware update</h2>
+  <p id="fw" class="note"></p>
+  <form id="ota">
+    <input id="file" type="file" accept=".bin" required aria-label="Firmware file">
+    <button>Install</button>
+    <progress id="bar" max="1" value="0" hidden></progress>
+  </form>
+  <p id="otamsg" class="note" role="status"></p>
+</section>
+</details>
+
+<script>
+const $ = id => document.getElementById(id);
+const LIMITS = {speed: [1, 12], incline: [-6, 40]};
+const want = {speed: 0, incline: 0, at: 0}; // what the buttons asked for, until the device confirms it
+let ws, s = null, heard = 0, updating = false, lastBlocker = null, setupShown = false;
+let logNext = 0, uptime = 0, logAsked = 0;
+
+localStorage.removeItem('devicePassword'); // left over from earlier versions
+$('ble').checked = localStorage.getItem('keepForBle') === '1';
+
+for (const grid of document.querySelectorAll('.grid'))
+  for (const v of grid.dataset.values.split(' ')) {
+    const b = document.createElement('button');
+    b.textContent = v.replace('-', '−');
+    b.dataset.v = v;
+    grid.append(b);
+  }
+
+// The device treats this connection as "someone is watching": when it goes, takeover ends.
+function connect() {
+  ws = new WebSocket(`ws://${location.host}/api/live`);
+  ws.onmessage = e => {
+    const m = JSON.parse(e.data);
+    if ('log' in m) { addLog(m); return; }
+    if ('message' in m) {
+      $('message').textContent = m.message;
+      if (m.message) want.at = 0;
+      return;
+    }
+    s = m;
+    heard = Date.now();
+    show();
+  };
+  ws.onclose = () => { s = null; show(); setTimeout(connect, 1500); };
+  heard = Date.now();
+}
+// After a restart the device no longer knows this connection, and the browser would not notice for minutes
+function checkConnection() {
+  if (updating || ws.readyState === WebSocket.CLOSED || Date.now() - heard < 6000) return;
+  ws.onclose = ws.onmessage = null;
+  ws.close();
+  s = null;
+  connect();
+}
+
+function askLog() {
+  if (!$('debug').open || ws.readyState !== WebSocket.OPEN || Date.now() - logAsked < 900) return;
+  logAsked = Date.now();
+  ws.send(JSON.stringify({action: 'log', after: logNext}));
+}
+function addLog(m) {
+  logAsked = 0;
+  const box = $('log'), atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 30;
+  let text = m.log;
+  if (m.uptime_ms < uptime) { // restarted: keep what is on screen and read the new log from its start
+    uptime = m.uptime_ms;
+    logNext = 0;
+    box.value += '--- device restarted ---\n';
+    return askLog();
+  }
+  uptime = m.uptime_ms;
+  if (text) {
+    // The device counts milliseconds since it started: "I (1234) tag: text"
+    const start = Date.now() - uptime;
+    text = text.replace(/^([EWI]) \((\d+)\) /gm, (_, level, ms) =>
+      new Date(start + Number(ms)).toTimeString().slice(0, 8) + (level === 'I' ? ' ' : level === 'W' ? ' WARNING ' : ' ERROR '));
+    box.value = (box.value + text).slice(-60000);
+    if (atEnd) box.scrollTop = box.scrollHeight;
+  }
+  const more = m.next !== logNext;
+  logNext = m.next;
+  if (more) askLog();
+}
+addEventListener('pagehide', () => ws.close());
+
+function send(action, more) {
+  if (ws.readyState !== WebSocket.OPEN) { $('message').textContent = 'Not connected to the device.'; return; }
+  $('message').textContent = '';
+  ws.send(JSON.stringify({action, ...more}));
+}
+
+function banner(color, title, detail) {
+  $('banner').style.setProperty('--c', `var(--${color})`);
+  // Write only on change, so screen readers do not repeat it twice a second
+  if ($('title').textContent !== title) $('title').textContent = title;
+  if ($('detail').textContent !== detail) $('detail').textContent = detail;
+}
+
+// true: the webpage, or an app, through the ESP32. false: the treadmill's tablet. null: unknown
+function setSwitch(side) {
+  $('switch').className = 'switch' + (side === null ? ' unknown' : side ? '' : ' tablet');
+  $('toPage').setAttribute('aria-checked', side === true);
+  $('toTablet').setAttribute('aria-checked', side === false);
+}
+
+function show() {
+  if (updating) return;
+  if (!s || Date.now() - heard > 3000) {
+    banner('stop', 'No contact with the device', 'If this page was in control, the device stops the belt. Retrying…');
+    for (const b of document.querySelectorAll('#controls button, #who button')) b.disabled = true;
+    setSwitch(null);
+    return;
+  }
+  const running = s.mode === 'running', hold = s.mode === 'hold';
+  const who = s.mine ? 'This page is in control' : s.owned ? 'Another page is in control' : 'A Bluetooth app is in control';
+  if (!s.controller_link || !s.tablet_link)
+    banner('stop', 'No signal from the ' + (s.controller_link ? 'tablet' : s.tablet_link ? 'controller' : 'tablet or controller'), s.reason);
+  else if (!s.key_in) banner('stop', 'The safety key is out', '');
+  else if (running) banner('warn', who + ', belt on', '');
+  else if (hold) banner('accent', who + ', belt stopped', s.reason);
+  else if (s.mode === 'releasing')
+    banner('warn', 'Belt held stopped', s.reason + (s.need_zero ? ' Press a speed here, press Treadmill above, or end the workout on the tablet.'
+      : ' The belt starts when the tablet asks for a different speed.'));
+  else banner('ok', s.inline ? 'The tablet is in charge' : 'Listening only. The tablet is in charge', s.reason);
+
+  $('speed').textContent = s.controller_link && (s.tablet_link || s.mode !== 'passthrough') ? s.speed_mph.toFixed(1) : '–';
+  $('incline').textContent = s.controller_link ? s.incline_pct.toFixed(1) : '–';
+  $('moving').hidden = !s.incline_moving;
+  $('distance').textContent = (s.distance_m / 1609.344).toFixed(2);
+  $('time').textContent = new Date(s.moving_s * 1000).toISOString().slice(11, 19);
+
+  $('controls').hidden = !s.inline;
+  $('stop').disabled = false;
+  $('who').hidden = !s.inline;
+  setSwitch(running || hold);
+  $('toPage').disabled = !!s.blocker;
+  $('toTablet').disabled = false;
+  $('pagesub').textContent = !(running || hold) || s.mine ? 'this page' : s.owned ? 'another page' : 'Bluetooth app';
+  const back = [];
+  if (running || hold) {
+    if (running) back.push('Switching to Treadmill stops the belt.');
+    if (s.tablet_speed_mph) back.push(`The tablet is still asking for ${s.tablet_speed_mph.toFixed(1)} mph, which is ignored until it asks for a different speed.`);
+    if (s.tablet_incline_pct !== s.target_incline_pct) back.push(`Switching to Treadmill moves the deck to the tablet's ${s.tablet_incline_pct.toFixed(1)}%.`);
+  }
+  $('handback').textContent = back.join(' ');
+  $('restart').disabled = s.speed_mph > 0;
+  $('restartnote').textContent = s.speed_mph > 0 ? 'Stop the belt first.' : 'Takes a few seconds. The treadmill cannot be controlled meanwhile.';
+  if (s.mine) $('ble').checked = s.keep_for_ble;
+  $('blestate').textContent = s.ble_connected ? '(one is connected)' : '(none connected)';
+
+  if (Date.now() - want.at > 1500) { want.speed = s.speed_mph; want.incline = s.target_incline_pct; }
+  for (const box of document.querySelectorAll('.step, .grid')) {
+    const value = want[box.dataset.kind], out = box.querySelector('output');
+    if (out) out.textContent = value.toFixed(1);
+    for (const b of box.querySelectorAll('button')) {
+      b.disabled = !!s.blocker;
+      if (b.dataset.v) b.setAttribute('aria-pressed', Number(b.dataset.v) === value);
+    }
+  }
+  if (s.blocker) $('message').textContent = s.blocker;
+  else if ($('message').textContent === lastBlocker) $('message').textContent = '';
+  lastBlocker = s.blocker || null;
+
+  const wire = (name, ok, good, bad) => `${name}: ${ok ? 'connected' : 'no signal'}, ${good} messages, ${bad} bytes discarded.`;
+  $('links').textContent = wire('Tablet', s.tablet_link, s.tablet_frames, s.tablet_dropped) + ' ' +
+    wire('Controller', s.controller_link, s.controller_frames, s.controller_dropped) +
+    (s.direct ? ' The two are joined directly.' : ' Messages pass through the software.');
+  $('net').textContent = s.ip ? `Connected to ${s.ssid} at ${s.ip}` : 'Not connected to a network.';
+  $('fw').textContent = `Version ${s.version}, built ${s.built} for ${s.chip}.`;
+  if (s.setup && !setupShown) $('settings').open = setupShown = true; // Wi-Fi still has to be entered
+}
+
+function set(kind, value) {
+  const [min, max] = LIMITS[kind];
+  want[kind] = Math.min(max, Math.max(min, Math.round(value * 10) / 10));
+  want.at = Date.now();
+  send(kind, {value: want[kind], keep_for_ble: $('ble').checked});
+  show();
+}
+
+$('stop').onclick = () => { want.at = 0; send('stop'); };
+$('toPage').onclick = () => {
+  if (s && !((s.mode === 'running' || s.mode === 'hold') && s.mine)) send('take', {keep_for_ble: $('ble').checked});
+};
+$('toTablet').onclick = () => {
+  if (s && s.mode !== 'passthrough' && !(s.mode === 'releasing' && !s.need_zero)) { want.at = 0; send('release'); }
+};
+$('reset').onclick = () => send('reset');
+$('restart').onclick = () => send('restart');
+$('debug').ontoggle = askLog;
+$('ble').onchange = () => {
+  localStorage.setItem('keepForBle', $('ble').checked ? '1' : '0');
+  if (s && s.mine) send('keep_for_ble', {value: $('ble').checked ? 1 : 0});
+};
+for (const box of document.querySelectorAll('.step, .grid'))
+  box.onclick = e => {
+    const kind = box.dataset.kind, {d, v} = e.target.dataset;
+    if (v) set(kind, Number(v));
+    // Minus on a stopped belt must not start it at the minimum speed
+    else if (d && !(kind === 'speed' && want.speed === 0 && d < 0)) set(kind, want[kind] + Number(d));
+  };
+
+async function http(url, options) {
+  const r = await fetch(url, options), t = await r.text();
+  if (!r.ok) throw Error(t);
+  return t;
+}
+
+$('scan').onclick = async () => {
+  $('wifimsg').textContent = 'Searching…';
+  try {
+    const names = JSON.parse(await http('/api/networks'));
+    $('nets').replaceChildren(...names.map(n => new Option(n, n)));
+    $('wifimsg').textContent = names.length ? 'Found: ' + names.join(', ') : 'No networks found.';
+  } catch (e) { $('wifimsg').textContent = e.message; }
+};
+
+$('wifi').onsubmit = async e => {
+  e.preventDefault();
+  try {
+    await http('/api/wifi', {method: 'POST', body: JSON.stringify({ssid: $('ssid').value, password: $('pw').value})});
+    $('wifimsg').textContent = 'Saved. Join that network and open http://treadmill.local. ' +
+      'If the Treadmill setup network is still there after a minute, the password was wrong.';
+  } catch (err) { $('wifimsg').textContent = err.message; }
+};
+
+// Counts down, then waits for the device to answer, so the reload never lands on an error page
+async function reloadIn(seconds) {
+  for (; seconds > 0; seconds--) {
+    $('otamsg').textContent = `Installed. The device is restarting. This page reloads in ${seconds} s.`;
+    await new Promise(r => setTimeout(r, 1000));
+  }
+  $('otamsg').textContent = 'Waiting for the device to come back…';
+  while (true) {
+    try {
+      if ((await fetch('/api/status', {cache: 'no-store', signal: AbortSignal.timeout(2000)})).ok) return location.reload();
+    } catch {}
+    await new Promise(r => setTimeout(r, 1000));
+  }
+}
+
+$('ota').onsubmit = e => {
+  e.preventDefault();
+  const x = new XMLHttpRequest(), done = m => { $('otamsg').textContent = m; $('bar').hidden = true; updating = false; };
+  updating = true;
+  $('bar').hidden = false;
+  $('otamsg').textContent = 'Uploading…';
+  x.upload.onprogress = p => $('bar').value = p.loaded / p.total;
+  x.onload = () => {
+    done(x.responseText);
+    if (x.status === 200) reloadIn(10);
+  };
+  x.onerror = () => done('The upload was interrupted. Try again.');
+  x.open('POST', '/api/update');
+  x.send($('file').files[0]);
+};
+
+connect();
+setInterval(() => { show(); askLog(); checkConnection(); }, 1000); // notices when messages stop arriving
+</script>
+</body>
+</html>

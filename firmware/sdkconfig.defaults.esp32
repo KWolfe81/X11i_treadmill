@@ -1,0 +1,3 @@
+# UART0 is the console; the treadmill uses UART1 and UART2.
+CONFIG_BTDM_CTRL_MODE_BLE_ONLY=y
+CONFIG_BTDM_CTRL_BLE_MAX_CONN=3

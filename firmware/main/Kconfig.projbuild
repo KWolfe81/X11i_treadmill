@@ -1,0 +1,40 @@
+menu "Treadmill"
+
+    config TM_INLINE
+        bool "Wired inline: tablet and controller connect only through this board"
+        default y
+        help
+            Forwards both directions in software and allows takeover. Turn off for a listen-only
+            tap: the transmit pins are then never configured.
+
+    config TM_PIN_TABLET_RX
+        int "GPIO listening to the tablet's white wire"
+        default 23 if IDF_TARGET_ESP32C5
+        default 16
+
+    config TM_PIN_CONTROLLER_RX
+        int "GPIO listening to the controller's green wire"
+        default 8 if IDF_TARGET_ESP32C5
+        default 25
+
+    config TM_PIN_TABLET_TX
+        int "GPIO driving the tablet's green wire"
+        depends on TM_INLINE
+        default 24 if IDF_TARGET_ESP32C5
+        default 17
+
+    config TM_PIN_CONTROLLER_TX
+        int "GPIO driving the controller's white wire"
+        depends on TM_INLINE
+        default 9 if IDF_TARGET_ESP32C5
+        default 26
+
+    config TM_SETUP_AP_PASSWORD
+        string "Password of the Treadmill-XXXX setup network (8+ characters)"
+        default "treadmill"
+
+    config TM_DEBUG_PORT
+        int "TCP port for raw UART traffic"
+        default 2323
+
+endmenu
