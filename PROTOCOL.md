@@ -1,8 +1,17 @@
-# NordicTrack X11i console-to-controller UART
+# NordicTrack X11i UART protocol
+
+The serial link between the tablet and the motor control board (called the controller below), worked out by recording
+one X11i. Other models may differ. Byte values are hexadecimal unless noted, and bytes are counted from 0.
+
+In short: the controller reports button presses, the tablet decides what to do, and the tablet repeats the full
+set of targets (speed, incline, fan) about 10 times a second. The controller answers each one with its status.
+
+**Before sending anything, read [Controller behavior](#controller-behavior).** The belt keeps running if commands stop.
 
 ## Harness
 
-Voltages to black, harness disconnected, each side measured separately:
+The harness has four wires. Voltages are relative to black, with the harness disconnected and each side measured
+separately:
 
 | Wire | Control board side | Tablet side | Conclusion |
 |---|---|---|---|
@@ -12,7 +21,8 @@ Voltages to black, harness disconnected, each side measured separately:
 | Red | 3.3 V | 0.8 V | Driven by the control board; supply/reference or a signal, not known which |
 
 3.3 V logic, so an ESP32 needs no level shifting. Do not power anything from red: its purpose and
-current limit are unknown. Not yet measured: black to mains earth.
+current limit are unknown. Whether black is isolated from mains earth was not measured; check before connecting
+grounded equipment.
 
 ## White wire: commands (tablet to controller)
 
@@ -25,14 +35,16 @@ complete set of targets; there are no separate "set speed" messages.
 |---|---|---|---|
 | 0 | Start byte / message type | always `71` | constant in all captures |
 | 1 | Total frame length | `13` = 19 | confirmed |
-| 2 | Target speed | mph x 10; 0 = stop | confirmed at 0, 1, 2, 3, 4 mph |
-| 3 | Target incline | (percent + 6) x 2 | confirmed at -2, 0, 5, 10, 20 |
+| 2 | Target speed | mph x 10; 0 = stop | recorded at 0, 1, 2, 3, 4 and 5 mph |
+| 3 | Target incline | (percent + 6) x 2 | recorded at -2, 0, 5, 10 and 20 |
 | 4 | Fan | `00`, `14`, `28` seen (0, 20, 40; probably percent) | confirmed as fan |
 | 5 | Volume related | `00` or `01`. Volume Down took it from 1 to 0, Volume Up from 0 to 1 | a level, or just sound on/off: not known |
 | 6 | Unknown | always `00` | |
 | 7-8 | Unknown | always `01 02` | |
 | 9-17 | Unknown | always `00` | |
 | 18 | Checksum | sum of bytes 0-17, mod 256 | confirmed |
+
+The firmware in this project also sends 0.1 mph and 0.5% steps with the same encoding.
 
 Source: `captures/20261221-212156-wireA.jsonl`
 
@@ -60,8 +72,9 @@ Source: `captures/20261221-212156-wireA.jsonl`
 ### Button codes
 
 Codes are decimal integers, sent in bytes 11-12 with the low byte first. Names and codes are from the tablet's
-diagnostic menu. The controller reports buttons whether or not an activity is in progress. The matrix bytes
-for Speed 6-12 and Incline -6, -4, -2, 15, 25, 30, 35 and 40 are inferred, not recorded: the speed and incline
+diagnostic menu. The controller reports buttons whether or not an activity is in progress.
+
+The matrix bytes for Speed 6-12 and Incline -6, -4, -2, 15, 25, 30, 35 and 40 are inferred, not recorded: the speed and incline
 buttons use the same twelve patterns in the same order, which fits all nine that were recorded.
 
 | Code | Button | Matrix bytes 7-10 |
@@ -114,49 +127,57 @@ Start then Stop, `captures/20261223-195927-buttons3.jsonl`: Start held for about
 Workout and commanded 1.0 mph about 3.3 s after the press began. Stop was pressed 0.4 s later, and the tablet
 commanded speed 0 within 0.1 s.
 
-Actual belt speed was not found in any byte.
-One press of an incline arrow moves the incline by 0.5% (one count); confirmed by the user.
-Incline travel is about 1.1 s per 0.5% step (0 to 5% and back), so a 10% change takes roughly 22 s.
+### Speed and incline
+
+- Actual belt speed was not found in any byte.
+- One press of an incline arrow during a workout changes the incline by 0.5% (one count).
+- The deck takes about 1.1 s per 0.5%, so a 10% change takes roughly 22 s.
 
 Sources: `captures/20261221-213141-green.jsonl`, `captures/20261223-194535-buttons.jsonl`,
 `captures/20261223-194745-buttons.jsonl`, `captures/20261223-195927-buttons3.jsonl`
 
-## Controller behavior (tested by the user, belt running)
+## Controller behavior
+
+Tested with the belt running:
 
 | Action | Result |
 |---|---|
-| UART between tablet and controller disconnected | Belt **kept running**; no timeout seen (duration not recorded) |
-| Safety key removed, UART still disconnected | Belt stopped. The key is wired directly to the control board |
-| Key reinserted, UART still disconnected | Belt stayed stopped |
-| UART reconnected, tablet still in its activity | Belt **started again by itself** |
+| Disconnect the UART between tablet and controller | The belt **keeps running**. No timeout was seen, but the time was not recorded |
+| Remove the safety key, UART still disconnected | The belt stops. The key is wired directly to the control board |
+| Reinsert the key, UART still disconnected | The belt stays stopped |
+| Reconnect the UART, tablet still in its workout | The belt **starts again by itself** |
 
 With the UART connected (`captures/20261222-075947-green-key.jsonl`, `captures/20261222-080049-white-key.jsonl`):
 
-- Key out: green byte 13 goes `01` to `00`, and the tablet changes its speed target to 0.
-- Key in: green byte 13 returns to `01`. The tablet keeps sending speed 0 until the user resumes the workout.
+- Key out: green byte 13 goes from `01` to `00`, and the tablet changes its speed target to 0.
+- Key in: green byte 13 returns to `01`. The tablet keeps sending speed 0 until the workout is resumed.
 - Resume: the tablet goes straight back to the earlier speed (1.0 mph in the test).
-- The two wires were recorded in separate runs, so the tablet's reaction time to the key is not known.
 
-Rules this sets for any device that sends commands:
+What this means for any device that sends commands:
 
-- Losing the signal does not stop the belt. Only a speed 0 frame, the safety key, or loss of power can be relied on.
+- Losing the signal does not stop the belt. Rely only on a speed 0 command, the safety key or loss of power.
+- Any command with a nonzero speed starts the belt. There is no separate start or arming step.
 - An incline target moves the deck even with the belt stopped (`captures/20261223-194745-buttons.jsonl`).
-- A frame with a nonzero speed starts the belt, with no separate start or arming step.
-- Always start up sending speed 0. Never resume an earlier speed after a reset, reconnect or key removal; require a deliberate start.
-- Enter takeover only with the belt stopped and the tablet sending speed 0, so falling back to the tablet means stop.
+- Start up sending speed 0. After a reset, reconnect or key removal, require a deliberate start rather than resuming
+  the earlier speed.
+- The console's Stop button only sends a code. If you replace the tablet's commands, you must act on it.
 
 ## Startup and timing
 
-- The controller answers each command with one status frame and otherwise stays quiet. Reply time is about 9 ms
-  (`20261222-103022-start-button`). The inline ESP32 forwards each message once complete, adding 2-3 ms each way.
-- Tablet startup, recorded in full in `captures/20261223-214320-rebootloop3.jsonl` with the ESP32 forwarding normally:
+- The controller answers each command with one status frame, about 9 ms later, and otherwise stays quiet.
+- Tablet startup, recorded in `captures/20261223-214320-rebootloop3.jsonl`:
   1. `01 06 01 02 80 8a` every 100 ms for about 1 s. The controller did **not** answer these.
   2. `70 23 00 05 78 10 aa 00 00 5c 5c 0c 90 46 07 00 00 78 00 01 01 0a 23 00 00 00 02 0c 00 ... 20`, sent twice. The controller
      answered once: `60 18 aa 00 0c ff ff ff ff 00 00 01 05 00 a5 7c 00 ... 51`.
   3. One longer exchange (a normal frame with byte 17 = `07`, plus extra bytes), then normal commands.
-- The longer exchange also happens later in a session. Not decoded.
+- The longer exchange also happens later in a session. It has not been decoded.
 
-Tablet reboot loop, 2026-12-23, cause unknown (same recording). The tablet was in charge and the belt stopped:
+### Unexplained tablet reboots
+
+With the ESP32 installed, the tablet twice went into a loop, rebooting within about a minute of each start. The loops
+ended without a clear reason, and the cause was not found. Both began within a few minutes of the ESP32 itself
+restarting, so update the ESP32 with the treadmill switched off. One reboot, recorded in
+`captures/20261223-214320-rebootloop3.jsonl` with the tablet in control and the belt stopped:
 
 | Time | Event |
 |---|---|
@@ -165,24 +186,20 @@ Tablet reboot loop, 2026-12-23, cause unknown (same recording). The tablet was i
 | 40.3 s | The tablet's white line drops low briefly |
 | 75.2 s | The tablet's first startup message |
 
-## Noise
+## Signal quality
 
-Green wire: 0% bad frames with the belt stopped, 6-19% with it running. Nearly all are single-bit errors.
-
-That noise came from the USB serial adapter setup, not the treadmill's own wiring. With the ESP32 tapped in
-(1k resistors, belt at 1 mph for about 5 minutes) both wires were clean: about 2,900 frames each, 8 stray bytes
-on white and none on green. A later 5-minute recording, including 37 seconds at 5 mph, had no bad bytes at all
-(`captures/20261222-103022-start-button.jsonl`).
+The first recordings, made with a USB serial adapter, had 6-19% bad frames with the belt running, nearly all
+single-bit errors, and none on green with it stopped. An ESP32 on the same wires through 1k resistors had none in
+5 minutes, including 37 seconds at 5 mph (`captures/20261222-103022-start-button.jsonl`). The checksum is weak: one bad
+frame with two errors passed it, so also reject values that are out of range.
 
 ## Open questions
 
-- Whether actual belt speed is reported at all; fault reporting.
-- Why Start (code 2) is missing from two older recordings, `20261222-103022-start-button` and
-  `20261221-213141-green`, although the belt was started in both. It came through normally in
-  `20261223-195927-buttons3`. A nonzero speed is all the controller needs to start.
-- What the remaining unknown bytes do, including anything sent at power-up.
-- Whether the controller ignores frames with a bad checksum.
-- 0.1 mph speed steps (expected to be +1 in byte 2), and values near the limits.
-- Odd values in white byte 3 (half percents) have not been captured yet, but the incline arrows should produce them.
-
-Out of scope: heart rate.
+- Is actual belt speed reported anywhere, and how are faults reported?
+- What do red and the remaining unknown bytes do?
+- What do the startup messages mean?
+- Does the controller ignore frames with a bad checksum?
+- Does the controller ever time out when commands stop?
+- Why is Start (code 2) missing from two older recordings in which the belt was started,
+  `captures/20261222-103022-start-button.jsonl` and `captures/20261221-213141-green.jsonl`?
+- Is green byte 4 the heart rate from the hand grips?

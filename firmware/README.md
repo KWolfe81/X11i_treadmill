@@ -1,7 +1,11 @@
 # Treadmill firmware
 
-ESP32 firmware that sits in the X11i's console-to-controller UART (see [PROTOCOL.md](../PROTOCOL.md)).
-Builds for ESP32 (WROOM-32) and ESP32-C5 with ESP-IDF 5.5.6, installed at `C:\esp\v5.5.6\esp-idf`.
+ESP32 firmware that sits between the X11i's tablet and its motor control board (see [PROTOCOL.md](../PROTOCOL.md)).
+Read the [safety notes](../README.md#safety) first.
+
+It builds for ESP32 (WROOM-32) and ESP32-C5 with ESP-IDF 5.5.6. Only the WROOM-32 has been tested on a treadmill. The
+build script is for Windows PowerShell and expects ESP-IDF at `C:\esp\v5.5.6\esp-idf`. To use another location, set
+`TM_IDF_PATH`. Replace `COM8` and `COM9` with your board's port.
 
 ## Build and flash
 
@@ -19,7 +23,7 @@ On the C5, use the board's native USB port for logs.
 ## Wiring
 
 The board sits between the tablet and the controller and forwards both directions. It must be running this
-firmware and powered, or the console cannot talk to the treadmill. Unplugging the box and reconnecting the
+firmware and powered, or the tablet cannot talk to the treadmill. Unplugging the box and reconnecting the
 original plugs restores the stock treadmill.
 
 | From | To | WROOM-32 | ESP32-C5 |
@@ -44,7 +48,8 @@ For a listen-only tap, turn off `TM_INLINE` in menuconfig and connect only the t
 2. Enter your Wi-Fi network.
 3. Go back to your own network and open http://treadmill.local.
 
-The setup network returns if your Wi-Fi is unreachable for a minute.
+If that address does not open, use the board's IP address from your router. The setup network returns if your Wi-Fi is
+unreachable for a minute.
 
 ## Interfaces
 
@@ -56,11 +61,16 @@ The setup network returns if your Wi-Fi is unreachable for a minute.
 | Bluetooth | FTMS, named `Treadmill` | Speed, incline, distance, climb, time |
 
 The Debug box on the web page shows the device's log: every Bluetooth request and why it was refused, page
-commands, console buttons, changes of control, and restarts. It keeps the latest 6 KB. Restart device works only with the belt stopped.
+commands, console buttons, changes of control, and restarts. It keeps the latest 6 KB. Restart device
+works only with the belt stopped.
 
 A bad update that crashes at startup is rolled back automatically. Updates are
 accepted whatever the treadmill is doing. If the board is in control, it stops the belt first; a workout
 running from the tablet carries on, but the console's Stop does nothing for a second or two while the board restarts.
+
+Install updates with the treadmill switched off and the board powered. The tablet twice went into a reboot loop within
+minutes of the board restarting; see [PROTOCOL.md](../PROTOCOL.md#unexplained-tablet-reboots).
+
 There is no password: anyone on your network can move the belt or install firmware, so use this only on a
 network you trust. Requests from other websites open in a browser are refused.
 
@@ -73,16 +83,15 @@ at once and unchanged, without waiting for the software, which only listens. The
 `direct` in `/api/status`, show whether the wires are joined. For the first moments after a restart, and while the
 board is in control, messages pass through the software, one complete message at a time.
 
-Pressing any speed or incline on the web page takes control and
-applies it, also in the middle of a tablet workout. A speed button starts the belt. The switch at the top shows
+Pressing any speed or incline on the web page takes control and applies it, also in the middle of a tablet workout. A speed button starts the belt. The switch at the top shows
 who is in control, Webpage or Treadmill. Moving it to Webpage takes control without changing speed or incline.
 
 While the board is in control, it acts on the console's Start, speed and incline buttons itself and hides them
 from the tablet. Start starts a stopped belt at 1 mph straight away; the speed buttons only adjust a moving
 belt. Stop always reaches both. Fan, volume, Back, Menu and Home still go to the tablet.
 
-If the tablet asks for a new speed or incline (touchscreen or programmed workout) while the belt is moving, or starts a workout, it gets control
-back at once and its request applies.
+If the tablet asks for a new speed or incline (touchscreen or programmed workout) while the belt is moving, or starts
+a workout, it gets control back at once and its request applies.
 
 Moving the switch to Treadmill, closing the page, or losing contact with it for 3 seconds also hands back,
 but stops the belt first. It stays at 0 until the tablet asks for a speed different from the one it was
@@ -98,8 +107,8 @@ Whichever gave the latest command keeps control, so the page may then be closed.
 belt stops. After someone stops the belt or returns control, automatic changes from an app are refused until its
 Start button is pressed, Start is pressed on the console, a speed is pressed on the page, or the tablet starts the belt.
 
-If the tablet restarts, the board stops the belt and hands back, even with the page open. The tablet cannot
-start up while the board stands between it and the controller.
+If the tablet restarts, the board stops the belt and hands back, even with the page open, so that the
+tablet's startup messages reach the controller.
 
 Outside of that, if the tablet goes silent for a second while the belt is on, the board sends speed 0. If the
 board hangs, its watchdog restarts it within a few seconds and forwarding resumes. If the board loses power,
@@ -107,5 +116,5 @@ the belt runs on until the safety key is pulled or power returns.
 
 ## Tests
 
-`..\.venv\Scripts\python tests\run.py` runs the protocol and takeover logic on the PC, including a replay of
+With Python and `pip install ziglang` (used as the C compiler), `python tests\run.py` runs the protocol and takeover logic on the PC, including a replay of
 the real captures.
